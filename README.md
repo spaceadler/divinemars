@@ -1,97 +1,59 @@
 # Divine Mars
 
-> **"A Temple on Mars."**
+> **"A Temple on Mars."** A Ring-0 Nock interpreter for ZealOS (a TempleOS fork), running Urbit's VM on bare-metal x86-64.
 
-**Divine Mars** is a **Ring-0 Nock Interpreter** for a TempleOS fork, **ZealOS**.
+![Language](https://img.shields.io/badge/Language-HolyC-gold)
+![Ring](https://img.shields.io/badge/Ring-0-red)
+![Status](https://img.shields.io/badge/Status-Sandbox-lightgrey)
 
-It runs the Urbit Virtual Machine directly on bare metal x86_64 hardware, bypassing Linux, Unix, and C runtimes entirely.
+## Overview
 
-## 1\. Introduction
+Modern computing is a stack of lies: VMs in containers in runtimes on kernels we didn't compile. Divine Mars strips that away. ZealOS (identity-mapped, JIT-compiled, Ring 0) hosts Urbit (a strict, functional, immutable state machine), with no `libc`, no `libuv` and no memory protection. It's a playground for learning HolyC; the research in [`Research.md`](Research.md) is the work so far.
 
-**Modern computing is a stack of lies.**
+## Architecture
 
-We run virtual machines inside containers inside managed runtimes on top of kernels we didn't compile. We have lost touch with the machine.
-
-**Divine Mars** strips away the abstraction.
-
-- **Host:** ZealOS (The Divine Frontend). A Ring-0, identity-mapped, JIT-compiled operating system.
-- **Guest:** Urbit (The Martian Backend). A strict, functional, immutable state machine.
-
-There is no `libc`. There is no `libuv`. There is no virtual memory protection.
-
-There is only **The Loom** (Urbit's memory) mapped directly to **God's RAM** (ZealOS high memory).
-
-## 2\. Architecture
-
-### The Fusion
-
-The project runs as a single System Task (Daemon).
-
-```
-[ Hardware (x86_64) ]
-|
- <--- Divine Mars Hooks (Interrupts/Memory)
-|
-[ HolyC Nock Interpreter ] <--- The Bridge
-|
- <--- The Universe
+```mermaid
+flowchart TB
+    hw["x86-64 hardware"] <-->|"interrupts, memory hooks"| nock
+    subgraph zeal["ZealOS · Ring 0 · one system task"]
+        nock["HolyC Nock interpreter<br/>(the bridge)"]
+        loom[("The Loom<br/>2 GB arena")]
+        nock <--> loom
+    end
+    nock <--> urbit["Urbit<br/>(the universe)"]
 ```
 
-### The Memory Model
+## Memory Model
 
-We utilize the **Identity Map**.
+```
+ 0x0          2 GB                  4 GB    0x4_0000_0000          + 2 GB
+ ├─────────────┤                     │      ├──────────────────────────┤
+ │ code heap   │                     │      │ the Loom (Urbit memory)  │
+ │ (ZealOS JIT)│                     │      │ 32-bit offsets from base │
+ └─────────────┘                     │      └──────────────────────────┘
+                                             bump allocator, "road" model
+```
 
-The Urbit Loom is a contiguous 2GB arena allocated in High Memory (above 4GB) to preserve the low 2GB Code Heap for the ZealOS JIT compiler.
+## Open Problems
 
-- **Loom Base:** `0x400000000` (configurable).
-- **Addressing:** 32-bit offsets relative to Loom Base.
-- **Allocation:** Custom Bump Allocator (Road Model) implemented in HolyC.
+| Component | Status | Challenge |
+|---|---|---|
+| Nock interpreter | 🚧 | A non-recursive stack, so Ring 0 can't overflow |
+| Loom allocator | 🚧 | Urbit's "road" model on a bare-metal bump allocator |
+| Networking | 🛑 | Raw UDP straight off the `E1000` interrupt |
+| Noun packing | ⚠️ | 32-bit atoms in 64-bit HolyC registers |
 
-## 3\. Installation & Usage
+## Planned Workflow
 
-**Prerequisites:**
+```c
+#include "::/Home/divinemars/Load.CC"   // the manifest
+Comp("Nock.CC");                         // compile the Nock kernel
+U99Boot("zod");                          // boot a fake zod
+```
 
-- A physical machine or VM (QEMU/VirtualBox) running **ZealOS** (latest fork).
-- At least 4GB RAM.
-
-**Build Instructions:**
-
-1.  Clone this repo into `::/Home/divinemars`.
-2.  Include the manifest:C
-    
-    ```
-    #include "::/Home/divinears/Load.CC"
-    ```
-    
-3.  Compile the Nock Kernel:C
-    
-    ```
-    Comp("Nock.CC");
-    ```
-    
-4.  Boot the Ship (Fake Zod):C
-    
-    ```
-    U99Boot("zod");
-    ```
-    
-
-## 4\. Technical Hurdles (Status)
-
-|     |     |     |
-| --- | --- | --- |
-| **Component** | **Status** | **Challenge** |
-| **Nock Interpreter** | 🚧 WIP | Implementing non-recursive stack to prevent Ring-0 overflow. |
-| **Loom Allocator** | 🚧 WIP | Mapping Urbit's "Road" model to a bare metal bump allocator. |
-| **Networking** | 🛑 TODO | Intercepting raw UDP packets from `E1000` driver interrupt. |
-| **Noun Packing** | ⚠️ RISK | Efficiently packing 32-bit atoms into 64-bit HolyC registers. |
-
-## 5\. Contribution Guidelines
-
-We are operating in **Ring-0**.
-
-- **Pointer Arithmetic:** Must be verified. A bad pointer doesn't segfault; it reboots the machine.
-- **Style:** Strict HolyC conventions. Hungarian notation is encouraged.
-- **Philosophy:** Minimal code. If you can do it in 10 lines, don't use 20.
+Needs ZealOS on real hardware or QEMU/VirtualBox, with 4 GB of RAM or more. In Ring 0 a bad pointer doesn't segfault; it reboots the machine.
 
 **"The Temple is built one stone at a time."**
+
+---
+*powered by logic, coffee, and many sleepless nights*
