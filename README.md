@@ -8,7 +8,7 @@
 
 ## Overview
 
-Modern computing is a stack of lies: VMs in containers in runtimes on kernels we didn't compile. Divine Mars strips that away. ZealOS (identity-mapped, JIT-compiled, Ring 0) hosts Urbit (a strict, functional, immutable state machine), with no `libc`, no `libuv` and no memory protection. It's a playground for learning HolyC; the research in [`Research.md`](Research.md) is the work so far.
+Divine Mars would run Urbit's Nock VM directly on ZealOS, with no `libc`, no `libuv` and no memory protection in between. ZealOS is identity-mapped, JIT-compiles HolyC and runs everything in Ring 0; Urbit is a functional state machine whose state never changes in place. This repo is where I learn HolyC. The research in [`Research.md`](Research.md) is the work so far, and the interpreter isn't written yet.
 
 ## Architecture
 
@@ -53,7 +53,6 @@ U99Boot("zod");                          // boot a fake zod
 
 Needs ZealOS on real hardware or QEMU/VirtualBox, with 4 GB of RAM or more. In Ring 0 a bad pointer doesn't segfault; it reboots the machine.
 
-**"The Temple is built one stone at a time."**
 
 ---
 *powered by logic, coffee, and many sleepless nights*
